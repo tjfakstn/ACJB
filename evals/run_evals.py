@@ -200,8 +200,9 @@ def parse_api_schema():
 def git_commit():
     try:
         sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--", "evals", "src/qating"], cwd=ROOT, capture_output=True,
-                               text=True).stdout
+        # 러너가 쓰는 출력(fixtures·results·캐시)은 빼고 본다 — live 실행이 자기 출력 때문에 -dirty로 찍히지 않게(2026-12-02)
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", "evals", "src/qating", ":!evals/fixtures", ":!evals/results",
+                                ":!evals/.cache"], cwd=ROOT, capture_output=True, text=True).stdout
         return sha + ("-dirty" if dirty.strip() else "")
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
@@ -709,6 +710,7 @@ def main():
     if args.judge_agreement:
         return judge_agreement(args.judge_agreement)
 
+    commit = git_commit()   # 제품 출력(fixtures)을 쓰기 전에 읽는다
     cfg = read_config()
     cases, evalset_version = load_cases()
     if args.case:
@@ -755,7 +757,7 @@ def main():
 
     metrics = aggregate(cases, graded)
     now = dt.datetime.now()
-    run = {"run_id": f"{now:%Y-%m-%dT%H%M}", "commit": git_commit(), "change": args.change, "mode": args.mode,
+    run = {"run_id": f"{now:%Y-%m-%dT%H%M}", "commit": commit, "change": args.change, "mode": args.mode,
            "evalset_version": evalset_version, "judge_version": judge_version(), "golden_tests": args.golden,
            "models": {k: cfg[k] for k in ("parse_model", "recheck_model", "judge_model", "embedding_model")},
            "fixtures": str(fixture_path.relative_to(ROOT)) if fixture_path.is_relative_to(ROOT) else fixture_path.name}

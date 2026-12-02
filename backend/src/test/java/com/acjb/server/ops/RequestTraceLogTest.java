@@ -53,4 +53,22 @@ class RequestTraceLogTest {
             assertThat(files).isEmpty();
         }
     }
+
+    @Test
+    void 이메일과_전화번호는_입력과_LLM_원문_어디에서도_가린다(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("trace.jsonl");
+        RequestTraceLog traceLog = new RequestTraceLog(file.toString(), "abc1234");
+        RequestTrace trace = traceLog.start("parse", Map.of("text", "qa.tester@example.com 으로 연락, 010-1234-5678 / 02 345 6789"));
+        trace.model("claude-sonnet-5", "parse_query@0123456").step("llm", "raw_output", "{\"symptom\":\"01012345678로 전화\"}");
+        traceLog.finish(trace, null);
+
+        String line = Files.readString(file);
+        assertThat(line).doesNotContain("qa.tester@example.com", "010-1234-5678", "02 345 6789", "01012345678")
+            .contains("[email]", "[phone]");
+        JsonNode r = mapper.readTree(line);
+        // 요청 id·시각·버전처럼 숫자가 많은 값은 그대로 둔다
+        assertThat(r.get("request_id").asText()).doesNotContain("[phone]");
+        assertThat(r.get("ts").asText()).doesNotContain("[phone]");
+        assertThat(r.get("prompt_version").asText()).isEqualTo("parse_query@0123456");
+    }
 }

@@ -119,6 +119,11 @@ app:
     api-key: ${ANTHROPIC_API_KEY:}
     timeout: 10m
     concurrency: 4
+  # 운영 기록(강의 90 최종 평가) — parse·재검증 범위 제안 요청마다 JSON 한 줄. bootRun은 backend/에서 돌아 저장소 루트 logs/에 쌓인다
+  # 커밋은 GIT_COMMIT, 없으면 실행 위치의 git. 비우면 기록하지 않는다(테스트)
+  trace:
+    path: ${TRACE_PATH:../logs/trace.jsonl}
+    commit: ${GIT_COMMIT:}
   voyage:
     api-key: ${VOYAGE_API_KEY:}
     base-url: https://api.voyageai.com

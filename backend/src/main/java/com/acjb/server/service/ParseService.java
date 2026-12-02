@@ -3,15 +3,18 @@ package com.acjb.server.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import com.acjb.server.common.ApiException;
 import com.acjb.server.common.ErrorCodes;
 import com.acjb.server.dto.ParseResponse;
+import com.acjb.server.ops.RequestTrace;
 import com.acjb.server.parse.IssueReportContextSchema;
 import com.acjb.server.parse.IssueTextParser;
 import com.acjb.server.parse.ParseFailedException;
+import com.acjb.server.parse.ParsePrompt;
 import com.fasterxml.jackson.databind.JsonNode;
 
 /**
@@ -27,23 +30,47 @@ public class ParseService {
 
     private final IssueTextParser parser;
     private final IssueReportContextSchema schema;
+    private final String model;
+    private final String promptVersion;
 
-    public ParseService(IssueTextParser parser, IssueReportContextSchema schema) {
+    public ParseService(IssueTextParser parser, IssueReportContextSchema schema, ParsePrompt prompt,
+                        @Value("${app.parse.model}") String model) {
         this.parser = parser;
         this.schema = schema;
+        this.model = model;
+        this.promptVersion = prompt.version();
     }
 
     public ParseResponse parse(String text) {
+        return parse(text, RequestTrace.noop());
+    }
+
+    /** 운영 기록(logs/trace.jsonl)에 입력 검사 → LLM 원문 → 스키마 검증 → missing 단계를 남긴다 */
+    public ParseResponse parse(String text, RequestTrace trace) {
+        trace.model(model, promptVersion);
         if (text == null || text.isBlank()) {
             throw ApiException.badRequest("필수 항목이 비어 있습니다: text");
         }
         if (text.length() > TEXT_MAX) {
             throw ApiException.badRequest("text는 " + TEXT_MAX + "자 이하여야 합니다.");
         }
+        trace.step("validate_input", "ok", true, "length", text.length());
         JsonNode node;
+        long llmStart = System.nanoTime();
+        String raw;
         try {
-            node = schema.validate(parser.parse(text));
+            raw = parser.parse(text);
+            trace.step("llm", "latency_ms", (System.nanoTime() - llmStart) / 1_000_000, "raw_output", raw);
         } catch (ParseFailedException e) {
+            trace.step("llm", "latency_ms", (System.nanoTime() - llmStart) / 1_000_000, "error", e.getMessage());
+            throw new ApiException(HttpStatus.BAD_GATEWAY, ErrorCodes.PARSE_FAILED,
+                "이슈 텍스트를 해석하지 못했습니다. 직접 입력해 주세요. (" + e.getMessage() + ")");
+        }
+        try {
+            node = schema.validate(raw);
+            trace.step("schema_validate", "ok", true);
+        } catch (ParseFailedException e) {
+            trace.step("schema_validate", "ok", false, "error", e.getMessage());
             throw new ApiException(HttpStatus.BAD_GATEWAY, ErrorCodes.PARSE_FAILED,
                 "이슈 텍스트를 해석하지 못했습니다. 직접 입력해 주세요. (" + e.getMessage() + ")");
         }
@@ -55,6 +82,7 @@ public class ParseService {
         if (isBlank(context.screen())) missing.add("screen");
         if (isBlank(context.element())) missing.add("element");
         if (context.reproSteps().isEmpty()) missing.add("repro_steps");
+        trace.step("missing", "fields", missing);
         return new ParseResponse(context, missing);
     }
 

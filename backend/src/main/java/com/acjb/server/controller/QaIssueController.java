@@ -47,6 +47,10 @@ public class QaIssueController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.acjb.server.service.UsageLimits limits;
 
+    /** 운영 기록(logs/trace.jsonl) — parse 요청마다 한 줄 */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.acjb.server.ops.RequestTraceLog traceLog;
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> create(@PathVariable Long projectId, @RequestBody CreateQaIssueRequest request,
@@ -77,7 +81,28 @@ public class QaIssueController {
     /** 자유서술 텍스트 → IssueReportContext 초안(AC8). 이슈를 만들지 않는다(N9) */
     @PostMapping("/parse")
     public Map<String, Object> parse(@PathVariable Long projectId, @RequestBody ParseRequest request) {
-        limits.hit(com.acjb.server.service.UsageLimits.Counter.PARSE, projectId);
-        return ApiResponses.ok(parseService.parse(request == null ? null : request.text()));
+        String text = request == null ? null : request.text();
+        java.util.Map<String, Object> input = new java.util.LinkedHashMap<>();
+        input.put("project_id", projectId);
+        input.put("text", text);
+        com.acjb.server.ops.RequestTrace trace = traceLog.start("parse", input);
+        Throwable failure = null;
+        try {
+            limits.hit(com.acjb.server.service.UsageLimits.Counter.PARSE, projectId);
+            com.acjb.server.dto.ParseResponse result = parseService.parse(text, trace);
+            java.util.Map<String, Object> ctx = new java.util.LinkedHashMap<>();
+            ctx.put("screen", result.context().screen());
+            ctx.put("element", result.context().element());
+            ctx.put("symptom", result.context().symptom());
+            ctx.put("repro_steps", result.context().reproSteps());
+            ctx.put("platform_scope", result.context().platformScope());
+            trace.output(java.util.Map.of("context", ctx, "missing", result.missing()));
+            return ApiResponses.ok(result);
+        } catch (RuntimeException e) {
+            failure = e;
+            throw e;
+        } finally {
+            traceLog.finish(trace, failure);
+        }
     }
 }

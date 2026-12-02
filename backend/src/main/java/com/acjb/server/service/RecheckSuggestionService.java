@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -22,6 +23,7 @@ import com.acjb.server.domain.IssueStatus;
 import com.acjb.server.domain.Member;
 import com.acjb.server.domain.QAIssue;
 import com.acjb.server.dto.RecheckSuggestionResponse;
+import com.acjb.server.ops.RequestTrace;
 import com.acjb.server.dto.RecheckSuggestionResponse.Evidence;
 import com.acjb.server.dto.RecheckSuggestionResponse.Suggestion;
 import com.acjb.server.recheck.EmbeddingClient;
@@ -62,12 +64,13 @@ public class RecheckSuggestionService {
     private final RecheckSuggester suggester;
     private final RecheckSuggestionSchema schema;
     private final TransactionTemplate tx;
+    private final String model;
 
     public RecheckSuggestionService(QAIssueRepository issues, StyleMismatchRepository mismatches,
                                     VerificationRepository verifications, EmbeddingRepository embeddings,
                                     VerifierPolicy verifierPolicy, EmbeddingIndexer indexer, EmbeddingClient embeddingClient,
                                     RecheckPrompt prompt, RecheckSuggester suggester, RecheckSuggestionSchema schema,
-                                    PlatformTransactionManager txManager) {
+                                    PlatformTransactionManager txManager, @Value("${app.recheck.model}") String model) {
         this.issues = issues;
         this.mismatches = mismatches;
         this.verifications = verifications;
@@ -81,6 +84,7 @@ public class RecheckSuggestionService {
         TransactionTemplate template = new TransactionTemplate(txManager);
         template.setReadOnly(true);
         this.tx = template;
+        this.model = model;
     }
 
     /** 검사를 통과한 대상 이슈의 값 — 트랜잭션 밖에서 쓰려고 엔티티 대신 값만 꺼낸다 */
@@ -91,9 +95,16 @@ public class RecheckSuggestionService {
     }
 
     public RecheckSuggestionResponse suggest(Long projectId, String issueId, Member actor) {
+        return suggest(projectId, issueId, actor, RequestTrace.noop());
+    }
+
+    /** 운영 기록(logs/trace.jsonl)에 검사 → 검색 → LLM 원문 → 근거 id 검사 단계를 남긴다 */
+    public RecheckSuggestionResponse suggest(Long projectId, String issueId, Member actor, RequestTrace trace) {
+        trace.model(model, prompt.version());
         Target target = tx.execute(s -> check(projectId, issueId, actor));
+        trace.step("check", "issue_id", target.id(), "target_text", target.text());
         try {
-            return run(projectId, target);
+            return run(projectId, target, trace);
         } catch (RecheckFailedException e) {
             throw new ApiException(HttpStatus.BAD_GATEWAY, ErrorCodes.SUGGESTION_FAILED,
                 "같이 볼 곳을 제안하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (" + e.getMessage() + ")");
@@ -121,7 +132,7 @@ public class RecheckSuggestionService {
         return new Target(issue.getId(), issue.getScreenLocation(), EmbeddingTexts.issue(issue));
     }
 
-    private RecheckSuggestionResponse run(Long projectId, Target target) {
+    private RecheckSuggestionResponse run(Long projectId, Target target, RequestTrace trace) {
         indexer.backfill(projectId);
         String model = embeddingClient.model();
         // 같은 프로젝트·같은 모델만(N16). 대상 이슈 자신은 빼고, 대상 이슈의 fail 재검증 기록은 둔다
@@ -129,22 +140,33 @@ public class RecheckSuggestionService {
             .filter(e -> !(e.getSourceType() == EmbeddingSourceType.QA_ISSUE && e.getSourceId().equals(target.id())))
             .toList();
         if (candidates.isEmpty()) {
+            trace.step("retrieve", "embedding_model", model, "candidates", 0, "llm_called", false);
             return new RecheckSuggestionResponse(String.valueOf(target.id()), List.of(), 0, 0);
         }
         float[] query = embeddingClient.embed(List.of(target.text()), InputType.QUERY).get(0);
-        List<Embedding> top = candidates.stream()
+        List<Scored> scored = candidates.stream()
             .map(e -> new Scored(e, cosine(query, e.vectorValues())))
             // 점수가 같으면 id 순 — 같은 입력에 순서가 흔들리지 않게
             .sorted(Comparator.comparingDouble(Scored::score).reversed().thenComparing(s -> s.embedding().getId()))
             .limit(TOP_K)
-            .map(Scored::embedding)
             .toList();
+        List<Embedding> top = scored.stream().map(Scored::embedding).toList();
         List<Document> documents = tx.execute(s -> documents(top));
+        trace.step("retrieve", "embedding_model", model, "candidates", candidates.size(),
+            "top", scored.stream().map(s -> Map.of("id", s.embedding().getSourceType().apiName() + ":" + s.embedding().getSourceId(),
+                "score", Math.round(s.score() * 1000) / 1000.0)).toList(),
+            "documents", documents == null ? 0 : documents.size());
         if (documents == null || documents.isEmpty()) {
             return new RecheckSuggestionResponse(String.valueOf(target.id()), List.of(), 0, 0);
         }
-        JsonNode output = schema.validate(suggester.suggest(prompt.render(target.text(), documents)));
-        return filter(target, documents, output);
+        long llmStart = System.nanoTime();
+        String raw = suggester.suggest(prompt.render(target.text(), documents));
+        trace.step("llm", "latency_ms", (System.nanoTime() - llmStart) / 1_000_000, "raw_output", raw);
+        JsonNode output = schema.validate(raw);
+        trace.step("schema_validate", "ok", true);
+        RecheckSuggestionResponse response = filter(target, documents, output);
+        trace.step("evidence_filter", "kept", response.suggestions().size(), "dropped", response.droppedCount());
+        return response;
     }
 
     /** 검색된 임베딩의 원본 텍스트. 원본을 못 찾은 문서는 넘기지 않는다 */

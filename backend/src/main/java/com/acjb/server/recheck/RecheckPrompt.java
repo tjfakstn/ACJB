@@ -34,6 +34,17 @@ public class RecheckPrompt {
         this.template = load();
     }
 
+    /** 운영 기록용 프롬프트 버전 — 템플릿 내용의 SHA-256 앞 7자리(프롬프트를 고치면 바뀐다) */
+    public String version() {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(template.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return "recheck_scope@" + java.util.HexFormat.of().formatHex(d).substring(0, 7);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     public String render(String target, List<Document> documents) {
         StringBuilder docs = new StringBuilder();
         for (Document d : documents) {

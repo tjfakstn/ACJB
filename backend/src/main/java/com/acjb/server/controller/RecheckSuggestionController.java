@@ -28,10 +28,32 @@ public class RecheckSuggestionController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.acjb.server.service.UsageLimits limits;
 
+    /** 운영 기록(logs/trace.jsonl) — 제안 요청마다 한 줄 */
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.acjb.server.ops.RequestTraceLog traceLog;
+
     @PostMapping("/api/v1/projects/{projectId}/qa-issues/{issueId}/recheck-suggestions")
     public Map<String, Object> suggest(@PathVariable Long projectId, @PathVariable String issueId,
                                        @AuthenticationPrincipal OAuth2User principal) {
-        limits.hit(com.acjb.server.service.UsageLimits.Counter.SUGGESTION, projectId);
-        return ApiResponses.ok(service.suggest(projectId, issueId, currentMember.require(principal)));
+        java.util.Map<String, Object> input = new java.util.LinkedHashMap<>();
+        input.put("project_id", projectId);
+        input.put("issue_id", issueId);
+        com.acjb.server.ops.RequestTrace trace = traceLog.start("recheck", input);
+        Throwable failure = null;
+        try {
+            limits.hit(com.acjb.server.service.UsageLimits.Counter.SUGGESTION, projectId);
+            com.acjb.server.dto.RecheckSuggestionResponse result =
+                service.suggest(projectId, issueId, currentMember.require(principal), trace);
+            trace.output(java.util.Map.of("suggestions", result.suggestions().stream()
+                .map(s -> java.util.Map.of("screen", s.screen(), "reason", s.reason(),
+                    "evidence", s.evidence().stream().map(ev -> ev.type() + ":" + ev.id()).toList()))
+                .toList(), "searched_count", result.searchedCount(), "dropped_count", result.droppedCount()));
+            return ApiResponses.ok(result);
+        } catch (RuntimeException e) {
+            failure = e;
+            throw e;
+        } finally {
+            traceLog.finish(trace, failure);
+        }
     }
 }

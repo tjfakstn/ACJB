@@ -3,6 +3,7 @@ package com.acjb.server.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -12,6 +13,8 @@ import com.acjb.server.dto.ParseResponse;
 import com.acjb.server.parse.IssueReportContextSchema;
 import com.acjb.server.parse.IssueTextParser;
 import com.acjb.server.parse.ParseFailedException;
+import com.acjb.server.trace.RequestTrace;
+import com.acjb.server.trace.RequestTraceWriter;
 import com.fasterxml.jackson.databind.JsonNode;
 
 /**
@@ -27,13 +30,31 @@ public class ParseService {
 
     private final IssueTextParser parser;
     private final IssueReportContextSchema schema;
+    private final RequestTraceWriter traces;
+    private final String model;
 
-    public ParseService(IssueTextParser parser, IssueReportContextSchema schema) {
+    public ParseService(IssueTextParser parser, IssueReportContextSchema schema, RequestTraceWriter traces,
+                        @Value("${app.parse.model}") String model) {
         this.parser = parser;
         this.schema = schema;
+        this.traces = traces;
+        this.model = model;
     }
 
+    /** 요청마다 추적 기록을 남긴다(평가 운영 기록). 기록 자체는 응답을 바꾸지 않는다 */
     public ParseResponse parse(String text) {
+        RequestTrace trace = traces.start("parse", model).input(text);
+        try {
+            ParseResponse response = doParse(text, trace);
+            trace.finish(response, null);
+            return response;
+        } catch (RuntimeException e) {
+            trace.finish(null, e);
+            throw e;
+        }
+    }
+
+    private ParseResponse doParse(String text, RequestTrace trace) {
         if (text == null || text.isBlank()) {
             throw ApiException.badRequest("필수 항목이 비어 있습니다: text");
         }
@@ -42,8 +63,12 @@ public class ParseService {
         }
         JsonNode node;
         try {
-            node = schema.validate(parser.parse(text));
+            String raw = parser.parse(text);
+            trace.step("llm_output", raw);
+            node = schema.validate(raw);
+            trace.step("schema", "passed");
         } catch (ParseFailedException e) {
+            trace.step("schema", "failed");
             throw new ApiException(HttpStatus.BAD_GATEWAY, ErrorCodes.PARSE_FAILED,
                 "이슈 텍스트를 해석하지 못했습니다. 직접 입력해 주세요. (" + e.getMessage() + ")");
         }

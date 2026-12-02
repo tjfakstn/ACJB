@@ -94,6 +94,10 @@ app:
   capture:
     timeout: 30s
     embed-check-timeout: 8s
+  # 요청 추적 기록(평가 운영 기록) — 요청마다 JSON 한 줄을 추가한다. 커밋 해시는 배포 때 APP_COMMIT으로 넘긴다
+  trace:
+    path: ${TRACE_PATH:logs/trace.jsonl}
+    commit: ${APP_COMMIT:unknown}
   parse:
     model: claude-sonnet-5
     api-key: ${ANTHROPIC_API_KEY:}

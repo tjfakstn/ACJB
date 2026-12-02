@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -34,6 +35,8 @@ import com.acjb.server.recheck.RecheckPrompt.Document;
 import com.acjb.server.recheck.RecheckSuggester;
 import com.acjb.server.recheck.RecheckSuggestionSchema;
 import com.acjb.server.repository.EmbeddingRepository;
+import com.acjb.server.trace.RequestTrace;
+import com.acjb.server.trace.RequestTraceWriter;
 import com.acjb.server.repository.QAIssueRepository;
 import com.acjb.server.repository.StyleMismatchRepository;
 import com.acjb.server.repository.VerificationRepository;
@@ -62,12 +65,17 @@ public class RecheckSuggestionService {
     private final RecheckSuggester suggester;
     private final RecheckSuggestionSchema schema;
     private final TransactionTemplate tx;
+    private final RequestTraceWriter traces;
+    private final String model;
 
     public RecheckSuggestionService(QAIssueRepository issues, StyleMismatchRepository mismatches,
                                     VerificationRepository verifications, EmbeddingRepository embeddings,
                                     VerifierPolicy verifierPolicy, EmbeddingIndexer indexer, EmbeddingClient embeddingClient,
                                     RecheckPrompt prompt, RecheckSuggester suggester, RecheckSuggestionSchema schema,
-                                    PlatformTransactionManager txManager) {
+                                    PlatformTransactionManager txManager, RequestTraceWriter traces,
+                                    @Value("${app.recheck.model}") String model) {
+        this.traces = traces;
+        this.model = model;
         this.issues = issues;
         this.mismatches = mismatches;
         this.verifications = verifications;
@@ -90,13 +98,24 @@ public class RecheckSuggestionService {
     private record Scored(Embedding embedding, double score) {
     }
 
+    /** 요청마다 추적 기록을 남긴다(평가 운영 기록). 거부된 요청도 기록한다 */
     public RecheckSuggestionResponse suggest(Long projectId, String issueId, Member actor) {
-        Target target = tx.execute(s -> check(projectId, issueId, actor));
+        RequestTrace trace = traces.start("recheck", model).input(issueId);
         try {
-            return run(projectId, target);
-        } catch (RecheckFailedException e) {
-            throw new ApiException(HttpStatus.BAD_GATEWAY, ErrorCodes.SUGGESTION_FAILED,
-                "같이 볼 곳을 제안하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (" + e.getMessage() + ")");
+            Target target = tx.execute(s -> check(projectId, issueId, actor));
+            trace.input(target.text());
+            RecheckSuggestionResponse response;
+            try {
+                response = run(projectId, target, trace);
+            } catch (RecheckFailedException e) {
+                throw new ApiException(HttpStatus.BAD_GATEWAY, ErrorCodes.SUGGESTION_FAILED,
+                    "같이 볼 곳을 제안하지 못했습니다. 잠시 뒤 다시 시도해 주세요. (" + e.getMessage() + ")");
+            }
+            trace.finish(response, null);
+            return response;
+        } catch (RuntimeException e) {
+            trace.finish(null, e);
+            throw e;
         }
     }
 
@@ -121,13 +140,14 @@ public class RecheckSuggestionService {
         return new Target(issue.getId(), issue.getScreenLocation(), EmbeddingTexts.issue(issue));
     }
 
-    private RecheckSuggestionResponse run(Long projectId, Target target) {
+    private RecheckSuggestionResponse run(Long projectId, Target target, RequestTrace trace) {
         indexer.backfill(projectId);
         String model = embeddingClient.model();
         // 같은 프로젝트·같은 모델만(N16). 대상 이슈 자신은 빼고, 대상 이슈의 fail 재검증 기록은 둔다
         List<Embedding> candidates = tx.execute(s -> embeddings.findByProjectIdAndModel(projectId, model)).stream()
             .filter(e -> !(e.getSourceType() == EmbeddingSourceType.QA_ISSUE && e.getSourceId().equals(target.id())))
             .toList();
+        trace.step("candidates", candidates.size());
         if (candidates.isEmpty()) {
             return new RecheckSuggestionResponse(String.valueOf(target.id()), List.of(), 0, 0);
         }
@@ -140,10 +160,14 @@ public class RecheckSuggestionService {
             .map(Scored::embedding)
             .toList();
         List<Document> documents = tx.execute(s -> documents(top));
+        trace.step("searched", documents == null ? List.of() : documents.stream().map(Document::id).toList());
         if (documents == null || documents.isEmpty()) {
             return new RecheckSuggestionResponse(String.valueOf(target.id()), List.of(), 0, 0);
         }
-        JsonNode output = schema.validate(suggester.suggest(prompt.render(target.text(), documents)));
+        String raw = suggester.suggest(prompt.render(target.text(), documents));
+        trace.step("llm_output", raw);
+        JsonNode output = schema.validate(raw);
+        trace.step("schema", "passed");
         return filter(target, documents, output);
     }
 

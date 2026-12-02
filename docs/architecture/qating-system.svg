@@ -1,0 +1,242 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1090" width="1400" height="1090" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#475569"/>
+    </marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#2563EB"/>
+    </marker>
+    <style>
+      .pt{font-size:17px;font-weight:700}
+      .ps{font-size:12px;fill:#64748B}
+      .bt{font-size:14px;font-weight:700;fill:#0F172A}
+      .bs{font-size:11.5px;fill:#475569}
+      .tag{font-size:10.5px;font-weight:700}
+      .lbl{font-size:11px;fill:#334155}
+      .ln{stroke:#475569;stroke-width:1.6;fill:none}
+      .num{font-size:11px;font-weight:700;fill:#fff}
+    </style>
+  </defs>
+
+  <rect width="1400" height="1090" fill="#FFFFFF"/>
+  <text x="30" y="44" font-size="24" font-weight="800" fill="#0F172A">QAting 시스템 구조</text>
+  <text x="250" y="44" font-size="13" fill="#64748B">Figma 시안 ↔ GitHub 코드 비교 · QA 이슈 등록 · 알림 · 재검증</text>
+
+  <!-- ===== 클라이언트 ===== -->
+  <rect x="30" y="80" width="290" height="560" rx="14" fill="#EFF5FF" stroke="#3B82F6" stroke-width="1.5"/>
+  <text x="50" y="108" class="pt" fill="#1D4ED8">클라이언트</text>
+  <text x="50" y="126" class="ps">사용자 브라우저</text>
+
+  <rect x="48" y="142" width="254" height="236" rx="10" fill="#fff" stroke="#93C5FD"/>
+  <text x="64" y="168" class="bt">QAting 웹 (SPA)</text>
+  <text x="64" y="186" class="bs">React · Vite · TypeScript · Tailwind</text>
+  <text x="64" y="218" class="bs">• 프로젝트 마법사 · 작업공간</text>
+  <text x="64" y="240" class="bs">• 비교 분석 · 첫 QA 진행률</text>
+  <text x="64" y="262" class="bs">• 결과 · 팀 Queue · 이슈 상세</text>
+  <text x="64" y="284" class="bs">• 재검증 · Re-QA</text>
+  <text x="64" y="306" class="bs">• 알림 종 (SSE 구독)</text>
+  <text x="64" y="340" class="bs" fill="#2563EB">Google 계정으로 로그인,</text>
+  <text x="64" y="358" class="bs" fill="#2563EB">세션 쿠키로 API 호출</text>
+
+  <rect x="48" y="412" width="254" height="150" rx="10" fill="#fff" stroke="#93C5FD"/>
+  <text x="64" y="438" class="bt">QAting 툴바 (오버레이)</text>
+  <text x="64" y="456" class="bs">검사 대상 사이트에 embed.js 한 줄</text>
+  <text x="64" y="488" class="bs">• 실제 화면 요소를 골라 핀 고정</text>
+  <text x="64" y="510" class="bs">• 그 자리에서 QA 이슈 등록</text>
+  <text x="64" y="532" class="bs">• iframe ↔ postMessage 통신</text>
+
+  <!-- ===== 자체 서버 ===== -->
+  <rect x="380" y="80" width="480" height="540" rx="14" fill="#F5F0FF" stroke="#7C3AED" stroke-width="1.5"/>
+  <text x="400" y="108" class="pt" fill="#6D28D9">자체 서버</text>
+  <text x="400" y="126" class="ps">AWS Lightsail 1대 · docker compose (web · backend · mysql)</text>
+
+  <rect x="400" y="140" width="440" height="46" rx="9" fill="#fff" stroke="#C4B5FD"/>
+  <text x="416" y="168" class="bt">Caddy</text>
+  <text x="472" y="168" class="bs">HTTPS 인증서 · 정적 파일 제공 · /api → backend 프록시</text>
+
+  <rect x="400" y="202" width="440" height="400" rx="10" fill="#fff" stroke="#C4B5FD"/>
+  <text x="416" y="228" class="bt">Spring Boot (Java 21)</text>
+  <text x="590" y="228" class="bs">REST API · 비동기 Job · SSE</text>
+
+  <!-- modules -->
+  <g>
+    <rect x="414" y="244" width="206" height="76" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="426" y="263" class="tag" fill="#2563EB">동기 API</text>
+    <text x="426" y="284" class="bt" font-size="13">인증 · 프로젝트 · 초대</text>
+    <text x="426" y="304" class="bs">멤버 · 역할 · 연결 관리</text>
+
+    <rect x="630" y="244" width="196" height="76" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="642" y="263" class="tag" fill="#2563EB">동기 API</text>
+    <text x="642" y="284" class="bt" font-size="13">QA 이슈 · 상태 · 재검증</text>
+    <text x="642" y="304" class="bs">상태 전이 · 권한 검사</text>
+
+    <rect x="414" y="330" width="206" height="76" rx="8" fill="#FFF7ED" stroke="#FDBA74"/>
+    <text x="426" y="349" class="tag" fill="#EA580C">비동기 Job</text>
+    <text x="426" y="370" class="bt" font-size="13">비교 분석</text>
+    <text x="426" y="390" class="bs">Figma 화면 ↔ 코드 파일 매핑</text>
+
+    <rect x="630" y="330" width="196" height="76" rx="8" fill="#FFF7ED" stroke="#FDBA74"/>
+    <text x="642" y="349" class="tag" fill="#EA580C">비동기 Job</text>
+    <text x="642" y="370" class="bt" font-size="13">첫 QA · Re-QA</text>
+    <text x="642" y="390" class="bs">스타일 값 비교 → 이슈 생성</text>
+
+    <rect x="414" y="416" width="206" height="76" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="426" y="435" class="tag" fill="#7C3AED">실시간 QA</text>
+    <text x="426" y="456" class="bt" font-size="13">페이지 캡처 · 연결 화면</text>
+    <text x="426" y="476" class="bs">Playwright 전체 캡처 · 프록시</text>
+
+    <rect x="630" y="416" width="196" height="76" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="642" y="435" class="tag" fill="#7C3AED">알림</text>
+    <text x="642" y="456" class="bt" font-size="13">알림 생성 · SSE 스트림</text>
+    <text x="642" y="476" class="bs">담당 팀 · 등록자에게 1건씩</text>
+
+    <rect x="414" y="502" width="206" height="76" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="426" y="521" class="tag" fill="#7C3AED">재검증 범위 제안</text>
+    <text x="426" y="542" class="bt" font-size="13">과거 이슈 유사도 검색</text>
+    <text x="426" y="562" class="bs">임베딩 → 함께 볼 화면 추천</text>
+
+    <rect x="630" y="502" width="196" height="76" rx="8" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="642" y="521" class="tag" fill="#7C3AED">코드 추적</text>
+    <text x="642" y="542" class="bt" font-size="13">문제 · 수정 커밋/PR</text>
+    <text x="642" y="562" class="bs">이슈 상세에 연결</text>
+  </g>
+
+  <!-- ===== DB ===== -->
+  <rect x="380" y="664" width="480" height="216" rx="14" fill="#ECFDF3" stroke="#16A34A" stroke-width="1.5"/>
+  <text x="400" y="692" class="pt" fill="#15803D">DB</text>
+  <text x="436" y="692" class="ps">MySQL 8.4 · docker 볼륨 · Flyway 마이그레이션</text>
+  <g font-size="12">
+    <rect x="398" y="708" width="142" height="76" rx="8" fill="#fff" stroke="#86EFAC"/>
+    <text x="410" y="730" class="bt" font-size="13">회원 · 프로젝트</text>
+    <text x="410" y="750" class="bs">members · projects</text>
+    <text x="410" y="767" class="bs">invitations</text>
+
+    <rect x="549" y="708" width="142" height="76" rx="8" fill="#fff" stroke="#86EFAC"/>
+    <text x="561" y="730" class="bt" font-size="13">QA 이슈</text>
+    <text x="561" y="750" class="bs">qa_issues · 상태 이력</text>
+    <text x="561" y="767" class="bs">verifications</text>
+
+    <rect x="700" y="708" width="142" height="76" rx="8" fill="#fff" stroke="#86EFAC"/>
+    <text x="712" y="730" class="bt" font-size="13">분석 결과</text>
+    <text x="712" y="750" class="bs">화면↔코드 매핑</text>
+    <text x="712" y="767" class="bs">실행 기록(run)</text>
+
+    <rect x="398" y="792" width="142" height="72" rx="8" fill="#fff" stroke="#86EFAC"/>
+    <text x="410" y="814" class="bt" font-size="13">캡처</text>
+    <text x="410" y="834" class="bs">페이지 이미지(BLOB)</text>
+    <text x="410" y="851" class="bs">+ 요소 위치</text>
+
+    <rect x="549" y="792" width="142" height="72" rx="8" fill="#fff" stroke="#86EFAC"/>
+    <text x="561" y="814" class="bt" font-size="13">알림</text>
+    <text x="561" y="834" class="bs">notifications</text>
+    <text x="561" y="851" class="bs">읽음 여부</text>
+
+    <rect x="700" y="792" width="142" height="72" rx="8" fill="#fff" stroke="#86EFAC"/>
+    <text x="712" y="814" class="bt" font-size="13">임베딩</text>
+    <text x="712" y="834" class="bs">이슈 벡터</text>
+    <text x="712" y="851" class="bs">(재검증 후보 검색)</text>
+  </g>
+
+  <!-- ===== 외부 시스템 ===== -->
+  <rect x="1040" y="80" width="330" height="800" rx="14" fill="#FFF8EE" stroke="#EA580C" stroke-width="1.5"/>
+  <text x="1060" y="108" class="pt" fill="#C2410C">외부 시스템</text>
+  <g>
+    <rect x="1058" y="134" width="294" height="64" rx="9" fill="#fff" stroke="#FDBA74"/>
+    <text x="1074" y="160" class="bt">Google OAuth2</text>
+    <text x="1074" y="180" class="bs">구글 계정 로그인 · 이메일로 회원 식별</text>
+
+    <rect x="1058" y="210" width="294" height="64" rx="9" fill="#fff" stroke="#FDBA74"/>
+    <text x="1074" y="236" class="bt">Figma REST API</text>
+    <text x="1074" y="256" class="bs">시안 프레임 · 노드 · 스타일 값</text>
+
+    <rect x="1058" y="286" width="294" height="64" rx="9" fill="#fff" stroke="#FDBA74"/>
+    <text x="1074" y="312" class="bt">GitHub API</text>
+    <text x="1074" y="332" class="bs">공개 저장소 코드 · 커밋 · PR (읽기만)</text>
+
+    <rect x="1058" y="362" width="294" height="64" rx="9" fill="#fff" stroke="#FDBA74"/>
+    <text x="1074" y="388" class="bt">Claude API (Sonnet)</text>
+    <text x="1074" y="408" class="bs">화면↔코드 매핑 · 비교 대상 줄 선택 · 파싱</text>
+
+    <rect x="1058" y="438" width="294" height="64" rx="9" fill="#fff" stroke="#FDBA74"/>
+    <text x="1074" y="464" class="bt">Voyage AI</text>
+    <text x="1074" y="484" class="bs">이슈 텍스트 임베딩</text>
+
+    <rect x="1058" y="514" width="294" height="64" rx="9" fill="#fff" stroke="#FDBA74"/>
+    <text x="1074" y="540" class="bt">Gmail SMTP</text>
+    <text x="1074" y="560" class="bs">프로젝트 초대 메일</text>
+
+    <rect x="1058" y="590" width="294" height="64" rx="9" fill="#fff" stroke="#FDBA74"/>
+    <text x="1074" y="616" class="bt">검사 대상 배포 사이트</text>
+    <text x="1074" y="636" class="bs">팀이 만든 서비스 (웹)</text>
+  </g>
+  <text x="1058" y="690" class="bs">• 서버만 외부 API를 호출 (키는 서버 .env)</text>
+  <text x="1058" y="710" class="bs">• Figma · GitHub는 읽기 전용</text>
+  <text x="1058" y="730" class="bs">• LLM 출력은 JSON Schema로 검증 후 사용</text>
+
+  <!-- ===== 연결선: 클라이언트 ↔ 서버 ===== -->
+  <path class="ln" d="M302 156 H398" marker-end="url(#a)"/>
+  <text x="327" y="150" class="lbl">HTTPS</text>
+  <path d="M398 178 H304" stroke="#2563EB" stroke-width="1.6" stroke-dasharray="5 4" fill="none" marker-end="url(#ab)"/>
+  <text x="327" y="196" class="lbl" fill="#2563EB">SSE 알림</text>
+
+  <path class="ln" d="M302 488 H412" marker-end="url(#a)"/>
+  <text x="327" y="466" class="lbl">핀 위치</text><text x="327" y="480" class="lbl">이슈 등록</text>
+
+  <!-- 서버 ↔ DB -->
+  <path class="ln" d="M620 602 V662" marker-end="url(#a)"/>
+  <text x="630" y="638" class="lbl">JPA 읽기 · 쓰기</text>
+
+  <!-- 서버 → 외부 -->
+  <g>
+    <path class="ln" d="M860 166 H1056" marker-end="url(#a)"/>
+    <text x="872" y="159" class="lbl">로그인 위임</text>
+    <path class="ln" d="M860 242 H1056" marker-end="url(#a)"/>
+    <text x="872" y="235" class="lbl">시안 읽기</text>
+    <path class="ln" d="M860 318 H1056" marker-end="url(#a)"/>
+    <text x="872" y="311" class="lbl">코드 · 커밋 읽기</text>
+    <path class="ln" d="M860 394 H1056" marker-end="url(#a)"/>
+    <text x="872" y="387" class="lbl">매핑 · 비교 요청</text>
+    <path class="ln" d="M860 470 H1056" marker-end="url(#a)"/>
+    <text x="872" y="463" class="lbl">임베딩 요청</text>
+    <path class="ln" d="M860 546 H1056" marker-end="url(#a)"/>
+    <text x="872" y="539" class="lbl">초대 메일 발송</text>
+    <path class="ln" d="M860 604 C 950 604, 960 622, 1056 622" marker-end="url(#a)"/>
+    <text x="872" y="597" class="lbl">Playwright 전체 캡처</text>
+  </g>
+
+  <!-- ===== 주요 데이터 흐름 ===== -->
+  <text x="30" y="924" font-size="16" font-weight="800" fill="#0F172A">주요 데이터 흐름</text>
+  <g>
+    <rect x="30" y="938" width="326" height="136" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <circle cx="50" cy="960" r="11" fill="#EA580C"/><text x="46" y="964" class="num">1</text>
+    <text x="68" y="965" class="bt" font-size="13">비교 분석 · 첫 QA (비동기)</text>
+    <text x="46" y="990" class="bs">[시작] → 202 접수, 백그라운드 Job 실행</text>
+    <text x="46" y="1010" class="bs">→ Figma 시안 · GitHub 코드 읽기</text>
+    <text x="46" y="1030" class="bs">→ Claude가 비교할 코드 줄 선택, 서버가 값 비교</text>
+    <text x="46" y="1050" class="bs">→ 매핑 · 이슈 DB 저장 → 담당 팀 알림</text>
+
+    <rect x="368" y="938" width="326" height="136" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <circle cx="388" cy="960" r="11" fill="#7C3AED"/><text x="384" y="964" class="num">2</text>
+    <text x="406" y="965" class="bt" font-size="13">실시간 · 수동 QA 등록 (동기)</text>
+    <text x="384" y="990" class="bs">툴바에서 화면 요소 선택</text>
+    <text x="384" y="1010" class="bs">→ 서버가 Playwright로 전체 페이지 캡처</text>
+    <text x="384" y="1030" class="bs">→ 이슈 · 캡처 · 핀 위치를 한 번에 저장</text>
+    <text x="384" y="1050" class="bs">→ 담당 팀 멤버에게 알림 생성</text>
+
+    <rect x="706" y="938" width="326" height="136" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <circle cx="726" cy="960" r="11" fill="#2563EB"/><text x="722" y="964" class="num">3</text>
+    <text x="744" y="965" class="bt" font-size="13">알림 · 조회</text>
+    <text x="722" y="990" class="bs">알림 저장(커밋) → SSE로 신호 전송</text>
+    <text x="722" y="1010" class="bs">→ 알림 종 갱신, 누르면 이슈 상세로</text>
+    <text x="722" y="1030" class="bs">→ REST API로 DB에서 목록 · 상세 조회</text>
+    <text x="722" y="1050" class="bs">(프로젝트 멤버만, 그 외 401 · 403)</text>
+
+    <rect x="1044" y="938" width="326" height="136" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <circle cx="1064" cy="960" r="11" fill="#16A34A"/><text x="1060" y="964" class="num">4</text>
+    <text x="1082" y="965" class="bt" font-size="13">수정 → 재검증</text>
+    <text x="1060" y="990" class="bs">담당 팀이 fixed 처리 → 등록자에게 알림</text>
+    <text x="1060" y="1010" class="bs">→ 등록 때 재현 절차 그대로 불러와 재검증</text>
+    <text x="1060" y="1030" class="bs">→ pass: resolved / fail: needs_recheck</text>
+    <text x="1060" y="1050" class="bs">→ 결과에 따라 다시 알림</text>
+  </g>
+</svg>

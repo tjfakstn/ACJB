@@ -58,3 +58,6 @@ app:
   oauth2:
     login-success-redirect: http://localhost:5173/
     logout-success-redirect: http://localhost:5173/
+  # 운영 기록을 테스트가 저장소 logs/trace.jsonl에 섞어 쓰지 않게 끈다
+  trace:
+    path: ""
